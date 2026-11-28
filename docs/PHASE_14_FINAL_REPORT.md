@@ -68,6 +68,6 @@ Date: 2026-11-28 · Branch: `abjoraj` (uncommitted at time of writing) · **Noth
 6. **Self-registration policy.** Today any verified email becomes VIEWER and can read events and policies (via the API and directly through Firestore).
 7. **Separation of duties** for approvals; executing approved requests is still manual. The gateway design covers single-use execution.
 8. **Operational items:** authorized domains, email templates, monitoring and alerting on 5xx/503 and checkpoint verification, and an index-drift reconciliation (never use `--force`).
-9. Narrow the CSP `connect-src` from `https://*.onrender.com` to the exact backend origin.
+9. ~~Narrow the CSP `connect-src` to the exact backend origin.~~ Done in the frontend integration (IMPLEMENTATION_REPORT.md).
 
 **Production readiness is not declared.** Staging preparation is complete; this phase stops here for approval.

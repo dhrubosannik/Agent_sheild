@@ -47,3 +47,33 @@ describe("release build checks", () => {
     expect(findForbiddenStrings('fetch("https://agentshield-api-staging.onrender.com")')).toEqual([]);
   });
 });
+
+import { readFileSync } from "node:fs";
+import { connectSources, cspAllowsConnect, cspFromVercelConfig } from "./release.js";
+
+describe("CSP and API base URL consistency", () => {
+  const csp = "default-src 'self'; connect-src 'self' https://api.example.org https://*.googleapis.com; frame-src x";
+
+  it("parses connect-src", () => {
+    expect(connectSources(csp)).toEqual(["'self'", "https://api.example.org", "https://*.googleapis.com"]);
+  });
+
+  it("matches exact origins and wildcards only", () => {
+    expect(cspAllowsConnect(csp, "https://api.example.org")).toBe(true);
+    expect(cspAllowsConnect(csp, "https://other.example.org")).toBe(false);
+    expect(cspAllowsConnect(csp, "http://api.example.org")).toBe(false);
+    expect(cspAllowsConnect(csp, "https://securetoken.googleapis.com")).toBe(true);
+    expect(cspAllowsConnect(csp, "https://googleapis.com")).toBe(false);
+    expect(cspAllowsConnect(csp, "https://evil-googleapis.com")).toBe(false);
+  });
+
+  it("the committed vercel.json allows the staging backend and Firebase Auth, with no wildcard API host", () => {
+    const config = JSON.parse(readFileSync(new URL("../../vercel.json", import.meta.url), "utf8"));
+    const policy = cspFromVercelConfig(config);
+    expect(cspAllowsConnect(policy, "https://agentshield-api-staging-hquq.onrender.com")).toBe(true);
+    expect(cspAllowsConnect(policy, "https://identitytoolkit.googleapis.com")).toBe(true);
+    expect(cspAllowsConnect(policy, "https://securetoken.googleapis.com")).toBe(true);
+    expect(cspAllowsConnect(policy, "https://someone-else.onrender.com")).toBe(false);
+    expect(connectSources(policy)).not.toContain("*");
+  });
+});

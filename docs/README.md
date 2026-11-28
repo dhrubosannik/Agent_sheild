@@ -81,6 +81,9 @@ Project documentation, grouped by topic. The repository overview is in the [root
 
 ## Deployment
 
+- [Frontend Deployment Guide](FRONTEND_DEPLOYMENT_GUIDE.md) (for the repository owner)
+- [Backend Frontend Integration](BACKEND_FRONTEND_INTEGRATION.md)
+- [Implementation Report](IMPLEMENTATION_REPORT.md) (frontend integration)
 - [Phase 14 Deployment Plan](PHASE_14_DEPLOYMENT_PLAN.md)
 - [Render Staging Guide](RENDER_STAGING_GUIDE.md)
 - [Vercel Staging Guide](VERCEL_STAGING_GUIDE.md)

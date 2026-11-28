@@ -41,7 +41,7 @@ These are known gaps that Phase 13.2 did **not** close, or closed only partly. N
 ## Phase 14 (staging preparation)
 - Nothing is deployed. Render-specific behaviour (proxy hops, Secret File mount, Linux build, cold starts) and the Vercel build are **NOT TESTED**. See STAGING_SECURITY_TEST_REPORT.md.
 - Staging shares the development Firebase project, so staging demo data is mixed with development data. See FIREBASE_PRODUCTION_CHECKLIST.md.
-- The CSP `connect-src` allows `https://*.onrender.com`; narrow it to the exact backend origin before production.
+- (Resolved) The CSP `connect-src` names the exact staging backend origin instead of `https://*.onrender.com`.
 - An execution gateway is required before public use as a security control (EXECUTION_GATEWAY_DESIGN.md).
 
 ## Low

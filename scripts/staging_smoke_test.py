@@ -73,7 +73,10 @@ def main() -> int:
         "cache-control": "no-store",
     }.items():
         check(f"header {header}: {expected}", response.headers.get(header) == expected, response.headers.get(header, "(missing)"))
-    check("no Server header", "server" not in response.headers, response.headers.get("server", ""))
+    # The app sends no Server header; a platform edge (Render uses Cloudflare)
+    # may add its own, which reveals nothing about the application server.
+    server = response.headers.get("server", "")
+    check("application server not disclosed", "uvicorn" not in server.lower() and "python" not in server.lower(), server or "(none)")
 
     # 3. Debug / documentation endpoints.
     for path in ("/docs", "/redoc", "/openapi.json"):

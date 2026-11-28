@@ -1,7 +1,8 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { findLeakedSecrets } from "./src/firebase/config.js";
-import { findForbiddenStrings, isReleaseBuild, releaseErrors } from "./src/release.js";
+import { readFileSync } from "node:fs";
+import { cspAllowsConnect, cspFromVercelConfig, findForbiddenStrings, isReleaseBuild, releaseErrors } from "./src/release.js";
 
 /** Fails a release build whose bundle still contains development addresses. */
 function releaseBundleScan() {
@@ -40,6 +41,15 @@ export default defineConfig(({ command, mode }) => {
   const release = command === "build" && isReleaseBuild(env, process.env);
   if (release) {
     const errors = releaseErrors(env);
+    // The CSP in vercel.json must allow the API the bundle will call;
+    // otherwise every API request is blocked in the browser.
+    const csp = cspFromVercelConfig(JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8")));
+    if (env.VITE_API_BASE_URL && !errors.length && !cspAllowsConnect(csp, env.VITE_API_BASE_URL)) {
+      errors.push(
+        `vercel.json Content-Security-Policy connect-src does not allow VITE_API_BASE_URL (${env.VITE_API_BASE_URL}). ` +
+          "Add that exact origin to connect-src in vercel.json.",
+      );
+    }
     if (errors.length) {
       throw new Error(`Refusing to build a release bundle:\n- ${errors.join("\n- ")}`);
     }

@@ -72,3 +72,53 @@ export function releaseErrors(env = {}) {
 export function findForbiddenStrings(code) {
   return FORBIDDEN_BUNDLE_STRINGS.filter((needle) => code.includes(needle));
 }
+
+/**
+ * Returns the connect-src sources of a Content-Security-Policy string.
+ */
+export function connectSources(csp) {
+  const directive = String(csp || "")
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith("connect-src"));
+  return directive ? directive.split(/\s+/).slice(1) : [];
+}
+
+/**
+ * True when the CSP's connect-src lets the dashboard call `url`. Supports
+ * exact origins and leading "*." host wildcards, as browsers do.
+ */
+export function cspAllowsConnect(csp, url) {
+  let target;
+  try {
+    target = new URL(url);
+  } catch {
+    return false;
+  }
+  return connectSources(csp).some((source) => {
+    if (source === "*") return true;
+    let allowed;
+    try {
+      allowed = new URL(source.replace("://*.", "://wildcard-placeholder."));
+    } catch {
+      return false;
+    }
+    if (allowed.protocol !== target.protocol) return false;
+    if (allowed.port !== target.port) return false;
+    if (source.includes("://*.")) {
+      const suffix = allowed.hostname.replace(/^wildcard-placeholder/, "");
+      return target.hostname.endsWith(suffix) && target.hostname.length > suffix.length;
+    }
+    return allowed.hostname === target.hostname;
+  });
+}
+
+/** The Content-Security-Policy value that vercel.json applies to every page. */
+export function cspFromVercelConfig(config) {
+  for (const rule of config?.headers || []) {
+    for (const header of rule.headers || []) {
+      if (String(header.key).toLowerCase() === "content-security-policy") return header.value;
+    }
+  }
+  return "";
+}

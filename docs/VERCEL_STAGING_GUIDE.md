@@ -1,5 +1,7 @@
 # Vercel Staging Guide (Frontend)
 
+> **Step-by-step import instructions for the repository owner are in [FRONTEND_DEPLOYMENT_GUIDE.md](FRONTEND_DEPLOYMENT_GUIDE.md).** This page explains the configuration in more depth.
+
 **Status: prepared, NOT deployed.** The staging bundle was built with the release checks and served locally with the exact `vercel.json` headers (see STAGING_SECURITY_TEST_REPORT.md). Nothing has been created on Vercel.
 
 ## Project settings
@@ -47,14 +49,14 @@ The dashboard uses hash routes (`/#/events`), so every route is served by `index
 ## Security headers (`vercel.json`)
 | Header | Value / purpose |
 |---|---|
-| `Content-Security-Policy` | `default-src 'self'`; scripts only from the site; `connect-src` limited to the site, `https://*.onrender.com`, Firebase Auth (`identitytoolkit`, `securetoken`); `frame-src https://*.firebaseapp.com` (Firebase auth helper); `object-src 'none'`; `frame-ancestors 'none'` |
+| `Content-Security-Policy` | `default-src 'self'`; scripts only from the site; `connect-src` limited to the site, the exact staging backend `https://agentshield-api-staging-hquq.onrender.com`, Firebase Auth (`identitytoolkit`, `securetoken`); `frame-src https://*.firebaseapp.com` (Firebase auth helper); `object-src 'none'`; `frame-ancestors 'none'` |
 | `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` | clickjacking and MIME sniffing |
 | `Referrer-Policy: strict-origin-when-cross-origin` | no full URLs to other sites |
 | `Permissions-Policy` | camera, microphone, geolocation, payment and USB disabled |
 | `Strict-Transport-Security: max-age=31536000` | HTTPS only |
 | `Cache-Control` | `/assets/*` immutable for a year (hashed names); `index.html` `no-cache` so deploys take effect |
 
-**Tighten before production:** replace `https://*.onrender.com` in `connect-src` with the exact backend origin. The wildcard allows any Render-hosted service, which only matters after a script injection. With `script-src 'self'` that is already unlikely, but the exact origin is better.
+**Exact backend origin (done):** `connect-src` names only `https://agentshield-api-staging-hquq.onrender.com`; the earlier `https://*.onrender.com` wildcard is gone. A release build fails if `VITE_API_BASE_URL` is not allowed by this CSP. If the backend URL changes, update `vercel.json`.
 
 `style-src 'unsafe-inline'` is required because React sets inline `style` attributes; scripts remain strict.
 
