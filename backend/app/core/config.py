@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     # One JSON line per request (correlation ID, method, path, status,
     # duration, client address). Never includes headers, tokens or bodies.
     access_log_enabled: bool = True
+    require_approval_separation_of_duties: bool = False
 
     # AGENTSHIELD_ENV_FILE selects the env file (e.g. .env.emulator or
     # .env.cloud) so emulator and cloud configurations stay separate.
