@@ -16,7 +16,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 if [[ ! -x ".venv/bin/uvicorn" ]]; then
-  echo "Missing .venv. Create it and install backend/requirements.txt first."
+  echo "Missing .venv. Create it and install backend/requirements-dev.txt first."
   exit 1
 fi
 

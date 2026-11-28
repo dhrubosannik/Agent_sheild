@@ -26,8 +26,26 @@ the build refuses to run if it detects one.
 - `RATE_LIMIT_BACKEND`, `RATE_LIMIT_SINGLE_INSTANCE`, `TRUSTED_PROXY_COUNT`
 - `DEV_AUTH_IDENTITIES` (target `none` only; refused in production)
 
-## Render
+## Render (staging, Phase 14)
 
-`FIREBASE_TARGET=cloud` is set in `render.yaml`; set `FIREBASE_PROJECT_ID`,
-`GOOGLE_APPLICATION_CREDENTIALS` (secret file) and `CORS_ORIGINS` as Render
-secrets. Never commit them.
+`render.yaml` sets `ENVIRONMENT=staging` and the staging controls. Enter
+`FIREBASE_PROJECT_ID`, `FIREBASE_CLOUD_PROJECT_CONFIRM` and `CORS_ORIGINS` in
+the dashboard, and upload the service-account JSON as the Secret File
+`firebase-admin.json` (`GOOGLE_APPLICATION_CREDENTIALS=/etc/secrets/firebase-admin.json`).
+Never commit them. See RENDER_STAGING_GUIDE.md.
+
+| Variable | Meaning |
+|---|---|
+| `ENVIRONMENT` | `development`, `test`, `staging` or `production`. Staging and production run strict startup validation (`core/deployment.py`); anything else is refused. |
+| `ENABLE_API_DOCS` | Unset: `/docs`, `/redoc` and `/openapi.json` are on locally and off in staging and production. `true` or `false` overrides this. |
+| `ACCESS_LOG_ENABLED` | Default `true`: one JSON line per request (no tokens, query strings or bodies) |
+
+## Vercel (staging, Phase 14)
+
+| Variable | Meaning |
+|---|---|
+| `VITE_DEPLOYMENT` | `staging` or `production`. Enables the release-build checks (also always on when `VERCEL=1`). |
+| `VITE_API_BASE_URL` | Must be the https Render origin in release builds (no localhost or private hosts, no path) |
+| `VITE_FIREBASE_TARGET` | Must be `cloud` in release builds; `VITE_DEV_IDENTITY` and the emulator URL must be empty |
+
+See VERCEL_STAGING_GUIDE.md.

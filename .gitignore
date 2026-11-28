@@ -36,3 +36,4 @@ data/backups/
 skills-lock.json
 *.db-shm
 *.db-wal
+data/checkpoints/

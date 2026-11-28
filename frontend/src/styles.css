@@ -571,3 +571,115 @@ select { height: 32px; border: 1px solid #393934; border-radius: 5px; background
   align-items: center;
   gap: 6px;
 }
+
+/* Primary navigation (console theme). Uses theme variables so dark and light
+   themes both work. Collapses into a menu button on narrow screens. */
+.primary-nav {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--ref-line);
+  background: var(--ref-bg);
+  font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+}
+.primary-nav-list { display: flex; align-items: center; gap: 2px; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
+.primary-nav-list::-webkit-scrollbar { display: none; }
+.primary-nav-list a {
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  color: var(--ref-muted);
+  font: 700 9px/1 "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.primary-nav-list a:hover { color: var(--ref-text); border-color: var(--ref-line); }
+.primary-nav-list a:focus-visible { outline: 2px solid var(--ref-amber); outline-offset: 1px; }
+.primary-nav-list a.active { color: var(--ref-text); border-color: var(--ref-line); background: var(--ref-panel-2); box-shadow: inset 0 -2px 0 var(--ref-red); }
+.nav-count { min-width: 16px; height: 14px; padding: 0 4px; border-radius: 7px; background: var(--ref-red); color: var(--ref-bg); font: 800 8px/14px "IBM Plex Mono", monospace; text-align: center; }
+.primary-nav-identity { margin-left: auto; color: var(--ref-faint); font: 700 8px/1 "IBM Plex Mono", monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+.primary-nav-toggle { display: none; }
+:root[data-theme="light"] .topbar { background: var(--ref-panel); }
+:root[data-theme="light"] .topbar-brand strong { color: var(--ref-text); }
+
+.profile-panel .settings-list dd { overflow-wrap: anywhere; }
+.permission { display: inline-block; margin: 0 4px 4px 0; }
+.profile-note { margin: 12px 0 0; color: var(--ref-muted); font-size: 11px; }
+.profile-actions { display: flex; gap: 8px; margin-top: 14px; }
+
+@media (max-width: 760px) {
+  .primary-nav { flex-wrap: wrap; padding: 6px 10px; }
+  .primary-nav-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--ref-line);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--ref-text);
+    font: 700 9px/1 "IBM Plex Mono", monospace;
+    text-transform: uppercase;
+  }
+  .primary-nav-list { display: none; width: 100%; flex-direction: column; align-items: stretch; padding: 6px 0 4px; }
+  .primary-nav.open .primary-nav-list { display: flex; }
+  .primary-nav-list a { width: 100%; height: 36px; font-size: 10px; }
+  .primary-nav-identity { max-width: 55%; }
+}
+
+@media (max-width: 760px) {
+  .main-area { overflow-x: hidden; }
+  .topbar { grid-template-columns: minmax(0, 1fr) auto; padding: 0 10px; }
+  .topbar-brand span { display: none; }
+  .theme-toggle span, .enforcement-status span { display: none; }
+  .theme-toggle, .enforcement-status { padding: 0 6px; }
+  .primary-nav-identity { display: none; }
+  .content { padding: 10px; }
+  .settings-list div { display: block; padding: 10px 13px; }
+  .settings-list dt { margin-bottom: 4px; }
+  .settings-list dd { margin: 0; overflow-wrap: anywhere; }
+  .panel { max-width: 100%; overflow: hidden; }
+}
+
+/* Light theme for the secondary pages (events, threats, tools, policies,
+   approvals, demo, settings, profile, event drawer). */
+:root[data-theme="light"] body,
+:root[data-theme="light"] .main-area { background: var(--ref-bg); }
+:root[data-theme="light"] :is(.panel, .demo-card, .demo-banner, .tool-card, .run-result, .event-drawer, .policy-rule,
+  .threat-summary article, .policy-summary article, .demo-all, .error-state, .loading-state) {
+  background: var(--ref-panel);
+  color: var(--ref-text);
+  border-color: var(--ref-line);
+}
+:root[data-theme="light"] :is(.panel, .demo-card, .tool-card, .event-drawer, .policy-rule, .threat-summary, .policy-summary) * { border-color: var(--ref-line); }
+:root[data-theme="light"] :is(.panel-heading h2, .event-drawer h2, .event-drawer h3, .demo-card h3, .demo-banner h2, .approval-primary strong,
+  .settings-list dd, .tool-card strong, .policy-rule strong, .run-result strong) { color: var(--ref-text); }
+:root[data-theme="light"] :is(.panel-heading p, .settings-list dt, .empty-state, .muted, .approval-meta small, .demo-card p,
+  .demo-banner span, .demo-banner p, .profile-note, .panel-caption, .error-state span) { color: var(--ref-muted); }
+:root[data-theme="light"] :is(.panel, .event-drawer, .tool-card, .policy-rule) :is(td, th, code, span, dd) { color: inherit; }
+:root[data-theme="light"] :is(.search-field, .filters select, select, .count-pill, .icon-button) {
+  background: var(--ref-panel-2);
+  color: var(--ref-text);
+  border-color: var(--ref-line);
+}
+:root[data-theme="light"] .search-field input { color: var(--ref-text); }
+:root[data-theme="light"] .button { background: var(--ref-panel-2); color: var(--ref-text); border-color: var(--ref-line); }
+:root[data-theme="light"] .button.primary { background: var(--ref-text); color: var(--ref-panel); border-color: var(--ref-text); }
+:root[data-theme="light"] .button.approve { color: var(--ref-green); }
+:root[data-theme="light"] .button.reject { color: var(--ref-red); }
+:root[data-theme="light"] tr:hover td, :root[data-theme="light"] .clickable-row:hover { background: var(--ref-panel-2); }
+:root[data-theme="light"] .toast { background: var(--ref-panel); color: var(--ref-text); border-color: var(--ref-line); }
+:root[data-theme="light"] :is(.policy-summary, .threat-summary) { background: var(--ref-panel); border-color: var(--ref-line); }
+:root[data-theme="light"] .domain-list :is(span, code, li) { background: var(--ref-panel-2); color: var(--ref-text); border-color: var(--ref-line); }

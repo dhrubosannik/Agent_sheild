@@ -53,3 +53,79 @@ describe("API client token handling", () => {
     vi.unstubAllGlobals();
   });
 });
+
+function responseWithHeaders(status, body, headers = {}) {
+  const lower = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
+  return { ok: status >= 200 && status < 300, status, json: async () => body, headers: { get: (name) => lower[name.toLowerCase()] ?? null } };
+}
+
+describe("API client error handling", () => {
+  it("retries once with a refreshed token when the token expired", async () => {
+    const getToken = vi.fn(async (force) => (force ? "fresh" : "expired"));
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(responseWithHeaders(401, { detail: "Invalid or expired Firebase bearer token." }))
+      .mockResolvedValueOnce(responseWithHeaders(200, { ok: true }));
+    await expect(createRequest({ fetchImpl, getToken, baseUrl: "" })("/x")).resolves.toEqual({ ok: true });
+    expect(getToken.mock.calls).toEqual([[false], [true]]);
+  });
+
+  it("asks the user to sign in again when the refreshed token is also rejected", async () => {
+    const fetchImpl = vi.fn(async () => responseWithHeaders(401, { detail: "Invalid or expired Firebase bearer token." }));
+    await expect(createRequest({ fetchImpl, getToken: async () => "t", baseUrl: "" })("/x")).rejects.toMatchObject({
+      status: 401,
+      message: expect.stringContaining("Sign in again"),
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("explains rate limiting with Retry-After", async () => {
+    const fetchImpl = vi.fn(async () => responseWithHeaders(429, { detail: "Rate limit exceeded." }, { "Retry-After": "60" }));
+    await expect(createRequest({ fetchImpl, getToken: async () => "t", baseUrl: "" })("/x")).rejects.toMatchObject({
+      status: 429,
+      retryAfter: "60",
+      message: expect.stringContaining("in 60 seconds"),
+    });
+  });
+
+  it("hides server error details but keeps the correlation ID", async () => {
+    const fetchImpl = vi.fn(async () =>
+      responseWithHeaders(500, { detail: "Traceback (most recent call last)" }, { "X-Correlation-ID": "req-42" }),
+    );
+    const error = await createRequest({ fetchImpl, getToken: async () => "t", baseUrl: "" })("/x").catch((e) => e);
+    expect(error.message).toContain("Reference: req-42");
+    expect(error.message).not.toContain("Traceback");
+    expect(error.correlationId).toBe("req-42");
+  });
+
+  it("reports network failures and timeouts", async () => {
+    const network = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    await expect(createRequest({ fetchImpl: network, getToken: async () => null, baseUrl: "" })("/x")).rejects.toMatchObject({
+      kind: "network",
+    });
+    const slow = vi.fn(async () => {
+      const err = new Error("aborted");
+      err.name = "AbortError";
+      throw err;
+    });
+    await expect(createRequest({ fetchImpl: slow, getToken: async () => null, baseUrl: "" })("/x")).rejects.toMatchObject({
+      kind: "timeout",
+    });
+  });
+
+  it("reports a non-JSON success response (API address pointing at the dashboard)", async () => {
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      json: async () => {
+        throw new SyntaxError("Unexpected token <");
+      },
+    }));
+    await expect(createRequest({ fetchImpl, getToken: async () => null, baseUrl: "" })("/x")).rejects.toMatchObject({
+      kind: "invalid_response",
+    });
+  });
+});

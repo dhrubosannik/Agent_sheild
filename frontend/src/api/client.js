@@ -4,23 +4,57 @@ const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, ""
 const DEV_IDENTITY = import.meta.env.VITE_DEV_IDENTITY || "";
 const EMAIL_VERIFICATION_DETAIL = "Email verification is required";
 
+const EXPIRED_TOKEN_DETAIL = "Invalid or expired Firebase bearer token";
+
+/** Error with what the dashboard needs to show and support to trace. */
+export class ApiError extends Error {
+  constructor(message, { status = 0, kind = "http", correlationId = "", retryAfter = null } = {}) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.kind = kind;
+    this.correlationId = correlationId;
+    this.retryAfter = retryAfter;
+  }
+}
+
+/**
+ * Turns a failed response into a message a user can act on. Server details
+ * are shown for 4xx (they are written for users); 5xx shows a generic
+ * message plus the correlation ID so the request can be found in the logs.
+ */
+export function describeHttpError(status, detail, { correlationId = "", retryAfter = null } = {}) {
+  const reference = correlationId ? ` Reference: ${correlationId}.` : "";
+  if (status === 401) return "Your session has expired or is invalid. Sign in again.";
+  if (status === 429) {
+    const wait = Number(retryAfter);
+    return `Too many requests. Try again${wait > 0 ? ` in ${wait} seconds` : " shortly"}.`;
+  }
+  if (status === 503) return `The AgentShield API is temporarily unavailable. Try again shortly.${reference}`;
+  if (status >= 500) return `The AgentShield API had an internal error (${status}).${reference}`;
+  return detail || `Request failed (${status}).${reference}`;
+}
+
 /**
  * Builds the API request function.
  *
  * - Sends the current Firebase ID token. Firebase returns its cached token,
  *   which is the force-refreshed one once confirmEmailVerification() ran.
- * - If the backend still answers 403 "Email verification is required" (for
- *   example the email was verified in another tab and this tab's token is
- *   stale), the token is force-refreshed once and the request retried.
+ * - If the backend answers 403 "Email verification is required" (the email
+ *   was verified in another tab and this tab's token is stale) or 401
+ *   "Invalid or expired" (the token expired, e.g. after the laptop slept),
+ *   the token is force-refreshed once and the request retried.
  * - Without Firebase (local development), sends the configured development
  *   identity header instead.
+ * - Failures become ApiError with a user-facing message, the HTTP status and
+ *   the backend's X-Correlation-ID.
  */
 export function createRequest({
   fetchImpl = (...args) => fetch(...args),
   getToken = getCurrentIdToken,
   baseUrl = API_BASE_URL,
   devIdentity = DEV_IDENTITY,
-  timeoutMs = 10000,
+  timeoutMs = 15000,
 } = {}) {
   async function request(path, options = {}, attempt = 0) {
     const controller = new AbortController();
@@ -32,36 +66,60 @@ export function createRequest({
         : devIdentity
           ? { "X-AgentShield-Dev-User": devIdentity }
           : {};
-      const response = await fetchImpl(`${baseUrl}${path}`, {
-        ...options,
-        signal: controller.signal,
-        headers: {
-          "Content-Type": "application/json",
-          ...authHeaders,
-          ...(options.headers || {}),
-        },
-      });
+      let response;
+      try {
+        response = await fetchImpl(`${baseUrl}${path}`, {
+          ...options,
+          signal: controller.signal,
+          headers: {
+            "Content-Type": "application/json",
+            ...authHeaders,
+            ...(options.headers || {}),
+          },
+        });
+      } catch (err) {
+        if (err?.name === "AbortError") {
+          throw new ApiError(
+            "The AgentShield API did not respond in time. A staging server may be starting up; try again in a minute.",
+            { kind: "timeout" },
+          );
+        }
+        throw new ApiError("Cannot reach the AgentShield API. Check your connection and try again.", { kind: "network" });
+      }
+      const correlationId = response.headers?.get?.("x-correlation-id") || "";
       if (!response.ok) {
-        let detail = `Request failed (${response.status})`;
+        let detail = "";
         try {
           const body = await response.json();
-          detail = body.detail || detail;
+          detail = typeof body?.detail === "string" ? body.detail : "";
         } catch {
           // Keep the status-based message.
         }
-        if (
-          response.status === 403 &&
+        const retryable =
           idToken &&
           attempt === 0 &&
-          String(detail).includes(EMAIL_VERIFICATION_DETAIL)
-        ) {
+          ((response.status === 403 && detail.includes(EMAIL_VERIFICATION_DETAIL)) ||
+            (response.status === 401 && detail.includes(EXPIRED_TOKEN_DETAIL)));
+        if (retryable) {
           return request(path, options, attempt + 1);
         }
-        const error = new Error(detail);
-        error.status = response.status;
-        throw error;
+        const retryAfter = response.headers?.get?.("retry-after") || null;
+        throw new ApiError(describeHttpError(response.status, detail, { correlationId, retryAfter }), {
+          status: response.status,
+          correlationId,
+          retryAfter,
+        });
       }
-      return response.json();
+      try {
+        return await response.json();
+      } catch {
+        // E.g. VITE_API_BASE_URL points at the dashboard itself, which answers with index.html.
+        throw new ApiError("Unexpected response from the AgentShield API. Check the dashboard's API address.", {
+          status: response.status,
+          kind: "invalid_response",
+          correlationId,
+        });
+      }
     } finally {
       globalThis.clearTimeout(timeoutId);
     }
@@ -73,6 +131,7 @@ const request = createRequest();
 
 export const api = {
   getHealth: () => request("/health"),
+  getMe: () => request("/api/v1/me"),
   getEvents: (params = {}) => {
     const query = new URLSearchParams(params).toString();
     return request(`/api/v1/events${query ? `?${query}` : ""}`);

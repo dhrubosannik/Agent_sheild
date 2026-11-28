@@ -20,7 +20,7 @@ The configuration for each target lives in its own git-ignored file:
 - The frontend picks its file by Vite mode: `npm run dev:emulator` / `npm run dev:cloud`.
 
 ## Prerequisites
-- Python venv: `python3 -m venv .venv && .venv/bin/pip install -r backend/requirements.txt`
+- Python venv: `python3 -m venv .venv && .venv/bin/pip install -r backend/requirements-dev.txt`
 - `npm --prefix frontend install`
 - Firebase CLI (`npm i -g firebase-tools`). **firebase-tools 15 needs Java 21+.** On macOS: `brew install openjdk@21`, then `export JAVA_HOME=/opt/homebrew/opt/openjdk@21`.
 - No Firebase login is needed for the emulator.

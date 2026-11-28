@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { api } from "./api/client";
-import Sidebar from "./components/Sidebar";
+import PrimaryNav from "./components/PrimaryNav";
 import Topbar from "./components/Topbar";
 import StatusBadge from "./components/StatusBadge";
 import Overview from "./pages/Overview";
@@ -12,21 +12,13 @@ import Approvals from "./pages/Approvals";
 import Policies from "./pages/Policies";
 import Demo from "./pages/Demo";
 import Settings from "./pages/Settings";
+import Profile from "./pages/Profile";
+import { DEFAULT_PAGE, NAV_ITEMS, hashForPage, resolvePage } from "./navigation";
 import AuthScreen from "./components/AuthScreen";
 import { firebaseConfigured, firebaseConfigErrors } from "./firebase/firebase";
-import { getFirebaseAuth } from "./firebase/auth";
+import { getCurrentIdToken, getFirebaseAuth, logoutFirebase } from "./firebase/auth";
 import { onAuthStateChanged } from "firebase/auth";
 
-const pageTitles = {
-  overview: "Overview",
-  events: "Security Events",
-  threats: "Threat Monitoring",
-  tools: "Tool Activity",
-  approvals: "Approvals",
-  policies: "Policies",
-  demo: "Demo Scenarios",
-  settings: "Settings",
-};
 
 export default function App() {
   const [firebaseUser, setFirebaseUser] = useState(null);
@@ -37,8 +29,9 @@ export default function App() {
   const [sessionVerified, setSessionVerified] = useState(false);
   const [firebaseLoading, setFirebaseLoading] = useState(firebaseConfigured);
   const [theme, setTheme] = useState(() => localStorage.getItem("agentshield-theme") || "dark");
-  const [activePage, setActivePage] = useState("overview");
-  const [collapsed, setCollapsed] = useState(false);
+  const [hash, setHash] = useState(() => window.location.hash);
+  const [me, setMe] = useState(null);
+  const [sessionBusy, setSessionBusy] = useState(false);
   const [events, setEvents] = useState([]);
   const [approvals, setApprovals] = useState([]);
   const [policy, setPolicy] = useState(null);
@@ -55,12 +48,14 @@ export default function App() {
     setLoading(true);
     setError("");
     try {
-      const [healthResult, eventResult, approvalResult, policyResult] = await Promise.all([
+      const [meResult, healthResult, eventResult, approvalResult, policyResult] = await Promise.all([
+        api.getMe(),
         api.getHealth(),
         api.getEvents({ limit: 100 }),
         api.getApprovals({ limit: 100 }),
         api.getPolicy(),
       ]);
+      setMe(meResult);
       setHealth(healthResult);
       setEvents(eventResult.items || []);
       setApprovals((approvalResult.items || []).filter((item) => item.status === "PENDING"));
@@ -97,6 +92,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const onHashChange = () => setHash(window.location.hash);
+    window.addEventListener("hashchange", onHashChange);
+    if (!window.location.hash) window.history.replaceState(null, "", hashForPage(DEFAULT_PAGE));
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("agentshield-theme", theme);
   }, [theme]);
@@ -108,6 +110,8 @@ export default function App() {
   }, [notice]);
 
   const connected = Boolean(health);
+  const route = resolvePage(hash, me?.role);
+  const activePage = route.page;
 
   if (firebaseConfigErrors.length) {
     return (
@@ -152,6 +156,29 @@ export default function App() {
     }
   };
 
+  const handleSignOut = async () => {
+    setSessionBusy(true);
+    try {
+      await logoutFirebase();
+      window.location.hash = hashForPage(DEFAULT_PAGE);
+    } finally {
+      setSessionBusy(false);
+    }
+  };
+
+  const handleRefreshSession = async () => {
+    setSessionBusy(true);
+    try {
+      await getCurrentIdToken(true);
+      await refresh();
+      setNotice("Session refreshed.");
+    } catch (err) {
+      setNotice(err.message || "Session refresh failed.");
+    } finally {
+      setSessionBusy(false);
+    }
+  };
+
   const handleDemo = async (scenario) => {
     setRunningDemo(scenario);
     setNotice("");
@@ -170,6 +197,15 @@ export default function App() {
   const page = useMemo(() => {
     if (loading && !events.length) return <div className="loading-state">Loading security data...</div>;
     if (error) return <div className="error-state"><strong>Dashboard data unavailable</strong><span>{error}</span></div>;
+    if (!route.pending && !route.allowed) {
+      const label = NAV_ITEMS.find((item) => item.id === activePage)?.label || activePage;
+      return (
+        <div className="error-state">
+          <strong>{label} is not available for your role ({me?.role})</strong>
+          <span>The server also refuses these operations for your role.</span>
+        </div>
+      );
+    }
 
     switch (activePage) {
       case "events":
@@ -186,16 +222,23 @@ export default function App() {
         return <Demo onRun={handleDemo} running={runningDemo} lastRun={lastRun} />;
       case "settings":
         return <Settings health={health} />;
+      case "profile":
+        return <Profile me={me} firebaseEnabled={firebaseConfigured} onSignOut={handleSignOut} onRefreshSession={handleRefreshSession} busy={sessionBusy} />;
       default:
         return <Overview events={events} approvals={approvals} onSelectEvent={setSelectedEvent} onRunDemo={handleDemo} runningDemo={runningDemo} />;
     }
-  }, [activePage, approvals, busyApproval, error, events, health, loading, lastRun, policy, runningDemo]);
+  }, [activePage, approvals, busyApproval, error, events, health, loading, lastRun, me, policy, route.allowed, route.pending, runningDemo, sessionBusy]);
 
   return (
     <div className="app-shell">
-      <Sidebar activePage={activePage} onNavigate={setActivePage} collapsed={collapsed} onCollapse={() => setCollapsed((value) => !value)} />
       <main className="main-area">
-        <Topbar title={pageTitles[activePage]} connected={connected} loading={loading} onRefresh={refresh} theme={theme} onToggleTheme={() => setTheme((current) => current === "light" ? "dark" : "light")} />
+        <Topbar connected={connected} loading={loading} onRefresh={refresh} theme={theme} onToggleTheme={() => setTheme((current) => current === "light" ? "dark" : "light")} />
+        <PrimaryNav
+          activePage={activePage}
+          role={me?.role}
+          pendingApprovals={approvals.length}
+          identityLabel={me ? `${me.email || me.uid} · ${me.role}` : null}
+        />
         {notice && <div className="toast">{notice}</div>}
         <div className="content">{page}</div>
       </main>

@@ -7,17 +7,17 @@
   {
     "name": "Auth Registration (ADMIN)",
     "passed": true,
-    "details": "UID: u9uv9Q8I1xVy3FhGAYMrlYr65a5o, Email: admin_1795864302@agentshield.test"
+    "details": "UID: x2DgSSMMpIJxaw2SY94HXV3TlmUD, Email: admin_1795874257@agentshield.test"
   },
   {
     "name": "Auth Registration (REVIEWER)",
     "passed": true,
-    "details": "UID: azyv109CGEudQaYfETjRhA7rpwxH, Email: reviewer_1795864302@agentshield.test"
+    "details": "UID: 2YIQH9sOj5jJ7G4tW20X5PSK10DU, Email: reviewer_1795874257@agentshield.test"
   },
   {
     "name": "Auth Registration (VIEWER)",
     "passed": true,
-    "details": "UID: xr1l28zEe0dXkrqsDFzWIeCbxD4f, Email: viewer_1795864302@agentshield.test"
+    "details": "UID: TU3gRt83jqL1lMf93xZGQjaR1Yw4, Email: viewer_1795874257@agentshield.test"
   },
   {
     "name": "Auth Login & Token Refresh (ADMIN)",
@@ -37,7 +37,7 @@
   {
     "name": "Auth Password Reset Flow",
     "passed": true,
-    "details": "OOB Code sent for admin_1795864302@agentshield.test"
+    "details": "OOB Code sent for admin_1795874257@agentshield.test"
   },
   {
     "name": "Backend Token Verification (ADMIN)",
@@ -67,12 +67,12 @@
   {
     "name": "Role Auth: ADMIN on Admin endpoint",
     "passed": true,
-    "details": "Allowed UID u9uv9Q8I1xVy3FhGAYMrlYr65a5o"
+    "details": "Allowed UID x2DgSSMMpIJxaw2SY94HXV3TlmUD"
   },
   {
     "name": "Role Auth: REVIEWER on Reviewer endpoint",
     "passed": true,
-    "details": "Allowed UID azyv109CGEudQaYfETjRhA7rpwxH"
+    "details": "Allowed UID 2YIQH9sOj5jJ7G4tW20X5PSK10DU"
   },
   {
     "name": "Role Auth: REVIEWER blocked from Admin endpoint",
@@ -87,7 +87,7 @@
   {
     "name": "Role Auth: VIEWER on Read endpoint",
     "passed": true,
-    "details": "Allowed UID xr1l28zEe0dXkrqsDFzWIeCbxD4f"
+    "details": "Allowed UID TU3gRt83jqL1lMf93xZGQjaR1Yw4"
   },
   {
     "name": "Firestore Audit Chain Creation",
@@ -102,7 +102,7 @@
   {
     "name": "Firestore Approval Creation & Read",
     "passed": true,
-    "details": "Approval ID: test-apr-1795864302"
+    "details": "Approval ID: test-apr-1795874257"
   },
   {
     "name": "Firestore Approval Decision Update",

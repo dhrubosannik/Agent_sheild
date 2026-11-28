@@ -1,5 +1,7 @@
 # Render Deployment Guide
 
+> **Superseded (Phase 14):** follow [RENDER_STAGING_GUIDE.md](RENDER_STAGING_GUIDE.md). `render.yaml` / `vercel.json` now describe the staging setup, and the build or startup refuses unsafe configurations.
+
 Use `render.yaml`.
 
 Configure:

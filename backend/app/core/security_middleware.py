@@ -8,11 +8,23 @@
   used (spoofed entries to its left are ignored).
 * Security headers. API responses get ``default-src 'none'``; the Swagger UI
   and ReDoc pages get a CSP that allows the assets FastAPI loads for them.
+* Correlation IDs: a caller-supplied ``X-Correlation-ID`` is kept only if it
+  is 1-128 characters of ``[A-Za-z0-9._:-]``; otherwise a new UUID is used.
+  Every response carries it.
+* Access log: one JSON line per request on the ``agentshield.access`` logger
+  (correlation ID, method, path without query string, status, duration,
+  client address). Headers, tokens, query strings and bodies are never logged.
+* Health checks (``GET /health``, ``GET /health/ready``) are not rate limited:
+  they do no work, and platform health probes would otherwise consume the
+  shared Firestore-backed budget (one Firestore write per probe).
 """
 
 from __future__ import annotations
 
 import json
+import logging
+import re
+import time
 from uuid import uuid4
 
 import anyio
@@ -35,6 +47,16 @@ DOCS_CSP = (
 )
 DOCS_PATHS = {"/docs", "/redoc", "/docs/oauth2-redirect"}
 BODY_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+HEALTH_PATHS = {"/health", "/health/ready"}
+CORRELATION_HEADER = "X-Correlation-ID"
+ACCESS_LOGGER_NAME = "agentshield.access"
+_CORRELATION_RE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
+access_logger = logging.getLogger(ACCESS_LOGGER_NAME)
+
+
+def correlation_id_from(headers: dict[bytes, bytes]) -> str:
+    supplied = headers.get(b"x-correlation-id", b"").decode("latin-1").strip()
+    return supplied if _CORRELATION_RE.match(supplied) else str(uuid4())
 
 
 def client_address(scope: dict, settings: Settings) -> str:
@@ -73,12 +95,17 @@ class SecurityHardeningMiddleware:
 
         settings = get_settings()
         headers = {name.lower(): value for name, value in scope.get("headers", [])}
-        correlation_id = headers.get(b"x-correlation-id", b"").decode("latin-1")[:128] or str(uuid4())
+        correlation_id = correlation_id_from(headers)
         path = scope.get("path", "")
+        method = scope.get("method", "")
         csp = DOCS_CSP if path in DOCS_PATHS else API_CSP
+        client = client_address(scope, settings)
+        started = time.perf_counter()
+        status_holder = {"status": 0}
 
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
+                status_holder["status"] = message["status"]
                 extra = [
                     (b"x-correlation-id", correlation_id.encode("latin-1")),
                     (b"x-content-type-options", b"nosniff"),
@@ -103,6 +130,21 @@ class SecurityHardeningMiddleware:
             })
             await send_with_headers({"type": "http.response.body", "body": body})
 
+        try:
+            await self._handle(scope, receive, settings, headers, path, method, client, send_with_headers, reject)
+        finally:
+            if settings.access_log_enabled:
+                access_logger.info(json.dumps({
+                    "event": "http_request",
+                    "correlation_id": correlation_id,
+                    "method": method,
+                    "path": path,
+                    "status": status_holder["status"] or None,
+                    "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+                    "client": client,
+                }, separators=(",", ":")))
+
+    async def _handle(self, scope, receive, settings, headers, path, method, client, send_with_headers, reject):
         # 1. Declared size.
         declared = headers.get(b"content-length")
         if declared is not None:
@@ -114,15 +156,17 @@ class SecurityHardeningMiddleware:
                 await reject(400, "Invalid content-length header.")
                 return
 
-        # 2. Rate limit (before reading the body).
-        key = f"ip:{client_address(scope, settings)}"
-        try:
-            allowed = await anyio.to_thread.run_sync(self.limiter.hit, key)
-        except RateLimitUnavailableError:
-            if not settings.rate_limit_fail_open:
-                await reject(503, "Rate limiting unavailable.")
-                return
+        # 2. Rate limit (before reading the body). Health probes are exempt.
+        if method in {"GET", "HEAD"} and path in HEALTH_PATHS:
             allowed = True
+        else:
+            try:
+                allowed = await anyio.to_thread.run_sync(self.limiter.hit, f"ip:{client}")
+            except RateLimitUnavailableError:
+                if not settings.rate_limit_fail_open:
+                    await reject(503, "Rate limiting unavailable.")
+                    return
+                allowed = True
         if not allowed:
             await reject(429, "Rate limit exceeded.", [(b"retry-after", str(settings.rate_limit_window_seconds).encode())])
             return

@@ -1,6 +1,6 @@
 """FastAPI Firebase authentication and role authorization.
 
-Production (or ``FIREBASE_AUTH_REQUIRED=true``): every request needs a valid
+Staging, production (or ``FIREBASE_AUTH_REQUIRED=true``): every request needs a valid
 Firebase ID token for this project with ``email_verified == true``; the role
 comes from the ``role`` custom claim (default VIEWER).
 
@@ -8,7 +8,7 @@ Development without Firebase: there is no implicit identity. A request must
 name one of the explicitly configured ``DEV_AUTH_IDENTITIES`` in the
 ``X-AgentShield-Dev-User`` header, from a loopback client (unless
 ``DEV_AUTH_ALLOW_REMOTE=true``). Development identities are refused in
-production.
+staging and production.
 """
 
 from enum import Enum
@@ -17,6 +17,7 @@ from typing import Callable
 from fastapi import Header, HTTPException, Request, status
 
 from .config import Settings, get_settings
+from .deployment import environment_name, is_deployed
 from .firebase import FirebaseConfigurationError, verify_firebase_id_token
 
 DEV_IDENTITY_HEADER = "X-AgentShield-Dev-User"
@@ -31,10 +32,19 @@ class UserRole(str, Enum):
 
 
 class AuthenticatedUser:
-    def __init__(self, uid: str, role: UserRole, email_verified: bool = True) -> None:
+    def __init__(
+        self,
+        uid: str,
+        role: UserRole,
+        email_verified: bool = True,
+        email: str | None = None,
+        auth_mode: str = "firebase",
+    ) -> None:
         self.uid = uid
         self.role = role
         self.email_verified = email_verified
+        self.email = email
+        self.auth_mode = auth_mode
 
 
 def parse_dev_identities(raw: str) -> dict[str, UserRole]:
@@ -51,7 +61,8 @@ def parse_dev_identities(raw: str) -> dict[str, UserRole]:
 
 
 def _dev_mode(settings: Settings) -> bool:
-    return not settings.firebase_auth_required and settings.environment.lower() != "production"
+    # Never in staging or production, whatever FIREBASE_AUTH_REQUIRED says.
+    return not settings.firebase_auth_required and not is_deployed(settings)
 
 
 def _unauthorized(detail: str) -> HTTPException:
@@ -76,7 +87,9 @@ def _dev_identity(settings: Settings, request: Request | None, dev_user: str | N
         host = request.client.host if request is not None and request.client else None
         if host not in LOOPBACK_HOSTS:
             raise _unauthorized("Development identities are accepted only from loopback clients.")
-    return AuthenticatedUser(uid=f"{DEV_UID_PREFIX}{dev_user.strip()}", role=role, email_verified=True)
+    return AuthenticatedUser(
+        uid=f"{DEV_UID_PREFIX}{dev_user.strip()}", role=role, email_verified=True, auth_mode="development"
+    )
 
 
 def get_authenticated_user(
@@ -122,7 +135,7 @@ def get_authenticated_user(
         role = UserRole(role_value)
     except ValueError:
         role = UserRole.VIEWER
-    return AuthenticatedUser(uid=str(uid), role=role, email_verified=True)
+    return AuthenticatedUser(uid=str(uid), role=role, email_verified=True, email=decoded.get("email"))
 
 
 def require_roles(*allowed_roles: UserRole) -> Callable:
@@ -144,6 +157,18 @@ def require_roles(*allowed_roles: UserRole) -> Callable:
 
 def validate_auth_configuration(settings: Settings) -> None:
     """Startup checks; raises RuntimeError on unsafe configuration."""
-    if settings.environment.lower() == "production" and settings.dev_auth_identities.strip():
-        raise RuntimeError("DEV_AUTH_IDENTITIES must not be set in production.")
+    if is_deployed(settings) and settings.dev_auth_identities.strip():
+        raise RuntimeError(f"DEV_AUTH_IDENTITIES must not be set in {environment_name(settings)}.")
     parse_dev_identities(settings.dev_auth_identities)
+
+
+# Permissions per role, mirroring the require_roles() checks on each route.
+# Exposed to the dashboard for display only; the routes remain authoritative.
+ROLE_PERMISSIONS: dict[UserRole, list[str]] = {
+    UserRole.VIEWER: ["events:read", "approvals:read", "policies:read", "evaluate", "demo:run"],
+    UserRole.REVIEWER: ["events:read", "approvals:read", "approvals:decide", "policies:read", "evaluate", "demo:run"],
+    UserRole.ADMIN: [
+        "events:read", "approvals:read", "approvals:decide", "policies:read", "evaluate", "demo:run",
+        "roles:assign", "settings:read",
+    ],
+}

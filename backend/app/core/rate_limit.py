@@ -18,6 +18,7 @@ import time
 from typing import Any, Protocol
 
 from .config import Settings
+from .deployment import is_deployed
 
 
 class RateLimiter(Protocol):
@@ -125,12 +126,12 @@ def validate_rate_limit_configuration(settings: Settings) -> None:
     if backend not in {"memory", "firestore"}:
         raise RuntimeError(f"Unknown RATE_LIMIT_BACKEND: {settings.rate_limit_backend}")
     if (
-        settings.environment.lower() == "production"
+        is_deployed(settings)
         and backend == "memory"
         and not settings.rate_limit_single_instance
     ):
         raise RuntimeError(
-            "The in-memory rate limiter is per-instance. In production use "
+            "The in-memory rate limiter is per-instance. In staging and production use "
             "RATE_LIMIT_BACKEND=firestore, or set RATE_LIMIT_SINGLE_INSTANCE=true "
             "and run exactly one instance."
         )

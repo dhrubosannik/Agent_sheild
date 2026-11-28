@@ -26,7 +26,7 @@
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install -r backend/requirements.txt
+.venv/bin/python -m pip install -r backend/requirements-dev.txt
 npm --prefix frontend install
 ./scripts/start_agentshield.sh
 ```

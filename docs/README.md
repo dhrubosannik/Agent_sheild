@@ -2,9 +2,12 @@
 
 Project documentation, grouped by topic. The repository overview is in the [root README](../README.md).
 
+**Latest phase:** [Phase 14 final report](PHASE_14_FINAL_REPORT.md) · [Staging deployment plan](PHASE_14_DEPLOYMENT_PLAN.md) · [Deployment readiness](FINAL_DEPLOYMENT_READINESS.md)
+
 ## Getting started & running
 
 - [Ai Agent Instructions](AI_AGENT_INSTRUCTIONS.md)
+- [Dashboard Navigation Report](DASHBOARD_NAVIGATION_REPORT.md)
 - [Environment Variables](ENVIRONMENT_VARIABLES.md)
 - [Project Overview](PROJECT_OVERVIEW.md)
 - [Project Structure](PROJECT_STRUCTURE.md)
@@ -20,6 +23,7 @@ Project documentation, grouped by topic. The repository overview is in the [root
 - [Firebase Development Guide](FIREBASE_DEVELOPMENT_GUIDE.md)
 - [Firebase Emulator Test Report](FIREBASE_EMULATOR_TEST_REPORT.md)
 - [Firebase Live Auth Report](FIREBASE_LIVE_AUTH_REPORT.md)
+- [Firebase Production Checklist](FIREBASE_PRODUCTION_CHECKLIST.md)
 - [Firebase Setup Guide](FIREBASE_SETUP_GUIDE.md)
 - [Firebase Shared Team Setup](FIREBASE_SHARED_TEAM_SETUP.md)
 - [Firestore Approval Security Report](FIRESTORE_APPROVAL_SECURITY_REPORT.md)
@@ -34,18 +38,24 @@ Project documentation, grouped by topic. The repository overview is in the [root
 
 ## Security & audit
 
+- [Audit Checkpoint Implementation Report](AUDIT_CHECKPOINT_IMPLEMENTATION_REPORT.md)
 - [Audit Checkpoint Verification Report](AUDIT_CHECKPOINT_VERIFICATION_REPORT.md)
 - [Audit Integrity Design](AUDIT_INTEGRITY_DESIGN.md)
 - [Audit Integrity Report](AUDIT_INTEGRITY_REPORT.md)
 - [Audit Logging](AUDIT_LOGGING.md)
 - [Audit Verification Guide](AUDIT_VERIFICATION_GUIDE.md)
+- [Destination Enforcement Report](DESTINATION_ENFORCEMENT_REPORT.md)
 - [Destination Security Report](DESTINATION_SECURITY_REPORT.md)
+- [Execution Gateway Design](EXECUTION_GATEWAY_DESIGN.md)
 - [Email Verification Fix Report](EMAIL_VERIFICATION_FIX_REPORT.md)
 - [Phase 13 1 Final Report](PHASE_13_1_FINAL_REPORT.md)
 - [Phase 13 1 Verification Plan](PHASE_13_1_VERIFICATION_PLAN.md)
 - [Phase 13 2 Security Remediation Report](PHASE_13_2_SECURITY_REMEDIATION_REPORT.md)
+- [Phase 13 3 Final Report](PHASE_13_3_FINAL_REPORT.md)
+- [Phase 14 Final Report](PHASE_14_FINAL_REPORT.md)
 - [Public Deployment Security Checklist](PUBLIC_DEPLOYMENT_SECURITY_CHECKLIST.md)
 - [Remaining Risks](REMAINING_RISKS.md)
+- [Sdk Security Boundary](SDK_SECURITY_BOUNDARY.md)
 - [Sdk Security Report](SDK_SECURITY_REPORT.md)
 - [Security Assessment Report](SECURITY_ASSESSMENT_REPORT.md)
 - [Security Engine](SECURITY_ENGINE.md)
@@ -71,8 +81,14 @@ Project documentation, grouped by topic. The repository overview is in the [root
 
 ## Deployment
 
-- [Render Deployment Guide](RENDER_DEPLOYMENT_GUIDE.md)
-- [Vercel Deployment Guide](VERCEL_DEPLOYMENT_GUIDE.md)
+- [Phase 14 Deployment Plan](PHASE_14_DEPLOYMENT_PLAN.md)
+- [Render Staging Guide](RENDER_STAGING_GUIDE.md)
+- [Vercel Staging Guide](VERCEL_STAGING_GUIDE.md)
+- [Staging Security Test Report](STAGING_SECURITY_TEST_REPORT.md)
+- [GCS Audit Checkpoint Setup](GCS_AUDIT_CHECKPOINT_SETUP.md)
+- [Final Deployment Readiness](FINAL_DEPLOYMENT_READINESS.md)
+- [Render Deployment Guide](RENDER_DEPLOYMENT_GUIDE.md) (earlier; superseded by the staging guide)
+- [Vercel Deployment Guide](VERCEL_DEPLOYMENT_GUIDE.md) (earlier; superseded by the staging guide)
 
 ## Hackathon & presentation
 

@@ -47,6 +47,12 @@ class Settings(BaseSettings):
     # only when the request names one via the X-AgentShield-Dev-User header.
     dev_auth_identities: str = ""
     dev_auth_allow_remote: bool = False
+    # Swagger UI / ReDoc / openapi.json. Unset: enabled locally, disabled in
+    # staging and production (see core/deployment.py).
+    enable_api_docs: bool | None = None
+    # One JSON line per request (correlation ID, method, path, status,
+    # duration, client address). Never includes headers, tokens or bodies.
+    access_log_enabled: bool = True
 
     # AGENTSHIELD_ENV_FILE selects the env file (e.g. .env.emulator or
     # .env.cloud) so emulator and cloud configurations stay separate.

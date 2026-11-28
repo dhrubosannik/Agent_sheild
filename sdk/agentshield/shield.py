@@ -159,3 +159,32 @@ class AgentShield:
             raise_on_approval=raise_on_approval,
             return_execution_result=return_execution_result,
         )
+
+    # ------------------------------------------------------------------ #
+    # Network clients bound to this shield's policy (connection-time
+    # destination enforcement; see docs/DESTINATION_ENFORCEMENT_REPORT.md)
+    # ------------------------------------------------------------------ #
+    def http_client(self, **kwargs: Any):
+        """httpx.Client that validates and pins every resolved address."""
+        from backend.app.services.safe_network import create_guarded_client
+
+        return create_guarded_client(self.policy, **kwargs)
+
+    def async_http_client(self, **kwargs: Any):
+        """httpx.AsyncClient that validates and pins every resolved address."""
+        from backend.app.services.safe_network import create_async_guarded_client
+
+        return create_async_guarded_client(self.policy, **kwargs)
+
+    def requests_session(self):
+        """requests.Session that validates and pins every resolved address."""
+        from backend.app.services.safe_network import create_guarded_requests_session
+
+        return create_guarded_requests_session(self.policy)
+
+    def install_connection_guard(self, allow_unix_sockets: bool = False) -> None:
+        """Process-wide check of the actual peer IP on every Python socket
+        connect. Opt-in: also applies to the agent's other connections."""
+        from backend.app.services.safe_network import install_connection_guard
+
+        install_connection_guard(self.policy, allow_unix_sockets=allow_unix_sockets)

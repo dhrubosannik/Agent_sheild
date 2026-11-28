@@ -4,7 +4,7 @@ export default function Topbar({ connected, loading, onRefresh, theme, onToggleT
   return (
     <header className="topbar">
       <div className="topbar-brand">
-        <strong>AGENTSHTIELD</strong>
+        <strong>AGENTSHIELD</strong>
         <span>// POLICY GATEWAY</span>
       </div>
       <div className="topbar-meta">

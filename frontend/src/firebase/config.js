@@ -48,7 +48,7 @@ export function readFirebaseEnv(env = {}) {
     else if (!config.projectId.startsWith("demo-")) {
       warnings.push(`Emulator project "${config.projectId}" is not a demo-* project; use demo-agentshield.`);
     }
-    if (!emulatorUrl) errors.push("VITE_FIREBASE_AUTH_EMULATOR_URL is required for the emulator (http://127.0.0.1:9099).");
+    if (!emulatorUrl) errors.push("VITE_FIREBASE_AUTH_EMULATOR_URL is required for the emulator (see frontend/.env.emulator.example).");
     config.apiKey ||= "demo-api-key";
     config.authDomain ||= "localhost";
     config.appId ||= "1:000000000000:web:emulator";

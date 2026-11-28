@@ -13,7 +13,7 @@ From the project root:
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install --upgrade pip
-.venv/bin/python -m pip install -r backend/requirements.txt
+.venv/bin/python -m pip install -r backend/requirements-dev.txt
 npm --prefix frontend install
 cp .env.example .env
 cp frontend/.env.example frontend/.env

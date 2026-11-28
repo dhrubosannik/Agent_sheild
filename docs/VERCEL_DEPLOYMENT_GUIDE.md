@@ -1,5 +1,7 @@
 # Vercel Deployment Guide
 
+> **Superseded (Phase 14):** follow [VERCEL_STAGING_GUIDE.md](VERCEL_STAGING_GUIDE.md). `render.yaml` / `vercel.json` now describe the staging setup, and the build or startup refuses unsafe configurations.
+
 Use `vercel.json`.
 
 Configure Firebase public web variables and `VITE_API_BASE_URL`.

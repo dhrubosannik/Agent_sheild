@@ -1,18 +1,37 @@
+# Render Blueprint: AgentShield STAGING backend.
+# See docs/RENDER_STAGING_GUIDE.md. Nothing here is a secret: values marked
+# `sync: false` are entered in the Render dashboard when the Blueprint is
+# created, and the Firebase Admin service-account JSON is a Render *Secret
+# File* (mounted at /etc/secrets/firebase-admin.json), never a repo file.
+#
+# Startup validation (backend/app/core/deployment.py) refuses to start if
+# staging is misconfigured: SQLite, development identities, emulator hosts,
+# Firebase auth not required, non-https or local CORS origins, fail-open rate
+# limiting or TRUSTED_PROXY_COUNT=0.
 services:
   - type: web
-    name: agentshield-api
+    name: agentshield-api-staging
     runtime: python
     plan: free
-    # The rate limiter and audit chain are shared through Firestore, so more
-    # than one instance is safe. Do not switch RATE_LIMIT_BACKEND to memory
-    # unless numInstances stays 1 and RATE_LIMIT_SINGLE_INSTANCE=true.
+    region: oregon
+    # Deploys are started by hand until staging has been reviewed.
+    autoDeploy: false
+    # The rate limiter and the audit chain are shared through Firestore, so
+    # more than one instance is safe. Do not switch RATE_LIMIT_BACKEND to
+    # memory unless numInstances stays 1 and RATE_LIMIT_SINGLE_INSTANCE=true.
     numInstances: 1
-    buildCommand: python -m pip install -r backend/requirements.txt
-    startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
+    buildCommand: python -m pip install --upgrade pip && python -m pip install -r backend/requirements.txt -c backend/constraints.txt
+    # Binds 0.0.0.0 on Render's $PORT. Uvicorn's own access log and proxy
+    # header rewriting are off: the app logs one JSON line per request with a
+    # correlation ID, and derives the client address from X-Forwarded-For
+    # using TRUSTED_PROXY_COUNT.
+    startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT --no-proxy-headers --no-access-log --no-server-header --timeout-graceful-shutdown 20
     healthCheckPath: /health
     envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
       - key: ENVIRONMENT
-        value: production
+        value: staging
       - key: FIREBASE_TARGET
         value: cloud
       - key: DATABASE_MODE
@@ -21,11 +40,30 @@ services:
         value: true
       - key: RATE_LIMIT_BACKEND
         value: firestore
+      - key: RATE_LIMIT_FAIL_OPEN
+        value: false
+      - key: RATE_LIMIT_REQUESTS
+        value: 120
+      - key: RATE_LIMIT_WINDOW_SECONDS
+        value: 60
+      # Render terminates TLS in one proxy hop that appends the client to
+      # X-Forwarded-For. Verify after the first deploy (RENDER_STAGING_GUIDE.md).
       - key: TRUSTED_PROXY_COUNT
         value: 1
+      - key: DEV_AUTH_IDENTITIES
+        value: ""
+      - key: ENABLE_API_DOCS
+        value: false
+      - key: GOOGLE_APPLICATION_CREDENTIALS
+        value: /etc/secrets/firebase-admin.json
+      # The existing shared development project (agentsheild-febd5). Staging is
+      # not production: both values must be entered, and must match, as an
+      # explicit acknowledgement that staging uses the shared project.
       - key: FIREBASE_PROJECT_ID
         sync: false
-      - key: GOOGLE_APPLICATION_CREDENTIALS
+      - key: FIREBASE_CLOUD_PROJECT_CONFIRM
         sync: false
+      # The Vercel staging origin(s), https only, comma separated, no paths,
+      # e.g. https://agentshield-staging.vercel.app
       - key: CORS_ORIGINS
         sync: false
