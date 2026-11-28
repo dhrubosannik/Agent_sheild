@@ -13,7 +13,7 @@ services:
     name: agentshield-api-staging
     runtime: python
     plan: free
-    region: oregon
+    region: singapore
     # Deploys are started by hand until staging has been reviewed.
     autoDeploy: false
     # The rate limiter and the audit chain are shared through Firestore, so
