@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { api } from "./api/client";
 import PrimaryNav from "./components/PrimaryNav";
@@ -194,7 +194,12 @@ export default function App() {
     }
   };
 
-  const page = useMemo(() => {
+  // Plain function, not useMemo: this point is reached only after the early
+  // returns above (config errors, auth loading, sign-in screen). A hook here
+  // runs on some renders and not others, which React rejects (error #310)
+  // as soon as a signed-in user reaches the dashboard. Hooks must stay above
+  // the first conditional return.
+  const renderPage = () => {
     if (loading && !events.length) return <div className="loading-state">Loading security data...</div>;
     if (error) return <div className="error-state"><strong>Dashboard data unavailable</strong><span>{error}</span></div>;
     if (!route.pending && !route.allowed) {
@@ -227,7 +232,8 @@ export default function App() {
       default:
         return <Overview events={events} approvals={approvals} onSelectEvent={setSelectedEvent} onRunDemo={handleDemo} runningDemo={runningDemo} />;
     }
-  }, [activePage, approvals, busyApproval, error, events, health, loading, lastRun, me, policy, route.allowed, route.pending, runningDemo, sessionBusy]);
+  };
+  const page = renderPage();
 
   return (
     <div className="app-shell">
