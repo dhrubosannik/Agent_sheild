@@ -115,6 +115,34 @@ def test_cloud_credentials_file_checks(tmp_path: Path, monkeypatch) -> None:
     assert any("inside the repository" in e for e in _errors(**_cloud(google_application_credentials=str(outside))))
 
 
+def test_cloud_credentials_project_id_validation(tmp_path: Path) -> None:
+    staging_id = "agentsheild-febd5"
+    base = dict(
+        environment="staging",
+        firebase_target="cloud",
+        firebase_project_id=staging_id,
+        firebase_cloud_project_confirm=staging_id,
+    )
+
+    bad_json = tmp_path / "corrupt.json"
+    bad_json.write_text("{not-json")
+    assert any("valid JSON" in e for e in _errors(**base, google_application_credentials=str(bad_json)))
+
+    missing_pid = tmp_path / "missing-pid.json"
+    missing_pid.write_text('{"type": "service_account"}')
+    assert any("missing project_id" in e for e in _errors(**base, google_application_credentials=str(missing_pid)))
+
+    other_proj = tmp_path / "other-project.json"
+    other_proj.write_text('{"type": "service_account", "project_id": "other-firebase-proj"}')
+    errors = _errors(**base, google_application_credentials=str(other_proj))
+    assert any("does not match FIREBASE_PROJECT_ID" in e for e in errors)
+    assert all("other-firebase-proj" not in e for e in errors)
+
+    valid_sa = tmp_path / "valid-staging.json"
+    valid_sa.write_text(f'{{"type": "service_account", "project_id": "{staging_id}"}}')
+    assert _errors(**base, google_application_credentials=str(valid_sa)) == []
+
+
 def test_cloud_without_file_uses_adc_with_warning() -> None:
     report = validate_firebase_configuration(Settings(**_cloud()), test_mode=False)
     assert report.ok and any("Application Default Credentials" in w for w in report.warnings)

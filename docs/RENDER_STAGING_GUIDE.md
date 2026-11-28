@@ -20,10 +20,12 @@ Staging uses the **existing shared Firebase project** (`agentsheild-febd5`), as 
 Set by the blueprint (not secrets):
 
 ```
-ENVIRONMENT=staging           FIREBASE_TARGET=cloud        DATABASE_MODE=firestore
-FIREBASE_AUTH_REQUIRED=true   RATE_LIMIT_BACKEND=firestore RATE_LIMIT_FAIL_OPEN=false
-RATE_LIMIT_REQUESTS=120       RATE_LIMIT_WINDOW_SECONDS=60 TRUSTED_PROXY_COUNT=1
-DEV_AUTH_IDENTITIES=(empty)   ENABLE_API_DOCS=false
+ENVIRONMENT=staging                FIREBASE_TARGET=cloud               DATABASE_MODE=firestore
+FIREBASE_AUTH_REQUIRED=true        RATE_LIMIT_BACKEND=firestore        RATE_LIMIT_FAIL_OPEN=false
+RATE_LIMIT_REQUESTS=120            RATE_LIMIT_WINDOW_SECONDS=60        TRUSTED_PROXY_COUNT=1
+DEV_AUTH_IDENTITIES=(empty)        ENABLE_API_DOCS=false
+FIREBASE_PROJECT_ID=agentsheild-febd5
+FIREBASE_CLOUD_PROJECT_CONFIRM=agentsheild-febd5
 GOOGLE_APPLICATION_CREDENTIALS=/etc/secrets/firebase-admin.json
 ```
 
@@ -31,8 +33,6 @@ Entered in the dashboard when the blueprint is created (`sync: false`):
 
 | Variable | Value |
 |---|---|
-| `FIREBASE_PROJECT_ID` | `agentsheild-febd5` |
-| `FIREBASE_CLOUD_PROJECT_CONFIRM` | `agentsheild-febd5`. It must equal the project ID: this is the explicit acknowledgement that a non-production deployment is using the shared project. |
 | `CORS_ORIGINS` | The Vercel staging origin, for example `https://agentshield-staging.vercel.app`. Use https only, no path, comma separated if there is more than one. May start empty (`""` or unset) before Vercel is deployed; an empty allowlist refuses all cross-origin browser requests. |
 
 ## Firebase Admin credentials (Secret File)
@@ -92,7 +92,7 @@ There are no debug endpoints. `test_public_route_inventory` fails if a new route
 
 ## Deploy steps (when approved)
 1. Render → New → **Blueprint** → select the repository and branch (`main` or `abjoraj`, as agreed).
-2. Enter `FIREBASE_PROJECT_ID`, `FIREBASE_CLOUD_PROJECT_CONFIRM` and `CORS_ORIGINS` (use the Vercel staging URL; it can be updated after Vercel is set up).
+2. Confirm `FIREBASE_PROJECT_ID` (`agentsheild-febd5`) and `FIREBASE_CLOUD_PROJECT_CONFIRM` (`agentsheild-febd5`) are set, and leave `CORS_ORIGINS` empty until your Vercel staging URL is ready (update it after Vercel is set up).
 3. Add the Secret File `firebase-admin.json`.
 4. Click **Manual Deploy**. Watch the logs for `Application startup complete.`
 5. Run the read-only smoke test from a laptop:

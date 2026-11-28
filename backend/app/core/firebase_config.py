@@ -21,6 +21,7 @@ credential contents.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import json
 import os
 from pathlib import Path
 import re
@@ -180,6 +181,30 @@ def validate_firebase_configuration(settings: Settings, test_mode: bool | None =
                     "The service-account credentials file is inside the repository. Move it outside the project "
                     "(e.g. ~/.config/agentshield/) so it can never be committed."
                 )
+            try:
+                cred_data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                report.errors.append("GOOGLE_APPLICATION_CREDENTIALS is not a valid JSON credentials file.")
+            else:
+                if not isinstance(cred_data, dict):
+                    report.errors.append("GOOGLE_APPLICATION_CREDENTIALS must contain a JSON object.")
+                else:
+                    cred_project_id = cred_data.get("project_id")
+                    if cred_data.get("type") == "service_account" and (
+                        not isinstance(cred_project_id, str) or not cred_project_id.strip()
+                    ):
+                        report.errors.append(
+                            "GOOGLE_APPLICATION_CREDENTIALS service-account file is missing project_id."
+                        )
+                    elif (
+                        isinstance(cred_project_id, str)
+                        and cred_project_id.strip()
+                        and settings.firebase_project_id
+                        and cred_project_id.strip() != settings.firebase_project_id
+                    ):
+                        report.errors.append(
+                            "GOOGLE_APPLICATION_CREDENTIALS service-account project_id does not match FIREBASE_PROJECT_ID."
+                        )
     else:
         report.warnings.append(
             "No GOOGLE_APPLICATION_CREDENTIALS file: Firebase Admin will use Application Default Credentials "

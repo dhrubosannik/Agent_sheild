@@ -57,12 +57,12 @@ services:
       - key: GOOGLE_APPLICATION_CREDENTIALS
         value: /etc/secrets/firebase-admin.json
       # The existing shared development project (agentsheild-febd5). Staging is
-      # not production: both values must be entered, and must match, as an
-      # explicit acknowledgement that staging uses the shared project.
+      # not production: both values must match as an explicit acknowledgement
+      # that staging uses the shared project.
       - key: FIREBASE_PROJECT_ID
-        sync: false
+        value: agentsheild-febd5
       - key: FIREBASE_CLOUD_PROJECT_CONFIRM
-        sync: false
+        value: agentsheild-febd5
       # The Vercel staging origin(s), https only, comma separated, no paths,
       # e.g. https://agentshield-staging.vercel.app. May be left empty until
       # the Vercel staging frontend is deployed (empty allowlist denies CORS).

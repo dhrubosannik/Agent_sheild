@@ -173,20 +173,18 @@ def test_render_blueprint_values_pass_validation() -> None:
             continue
         env[item["key"].lower()] = item["value"]
     assert "pytest" not in (ROOT / "backend" / "requirements.txt").read_text()
-    entered = {"firebase_project_id": SHARED_ID, "firebase_cloud_project_confirm": SHARED_ID, "cors_origins": STAGING_ORIGIN}
-    settings = Settings(_env_file=None, **{k: v for k, v in env.items() if k not in {"python_version", "google_application_credentials"}}, **entered)
+    assert env["firebase_project_id"] == SHARED_ID
+    assert env["firebase_cloud_project_confirm"] == SHARED_ID
+    assert env["google_application_credentials"] == "/etc/secrets/firebase-admin.json"
+    base_kwargs = {k: v for k, v in env.items() if k not in {"python_version", "google_application_credentials"}}
+    settings = Settings(_env_file=None, **{**base_kwargs, "cors_origins": STAGING_ORIGIN})
     assert settings.environment == "staging"
     assert deployment_errors(settings) == []
     validate_rate_limit_configuration(settings)
     validate_auth_configuration(settings)
     assert api_docs_enabled(settings) is False
     # Blueprint also passes staging startup validation before Vercel CORS_ORIGINS is added.
-    pre_vercel = Settings(
-        _env_file=None,
-        **{k: v for k, v in env.items() if k not in {"python_version", "google_application_credentials"}},
-        firebase_project_id=SHARED_ID,
-        firebase_cloud_project_confirm=SHARED_ID,
-    )
+    pre_vercel = Settings(_env_file=None, **base_kwargs)
     assert cors_origin_list(pre_vercel) == []
     assert deployment_errors(pre_vercel) == []
     # No secret material in the blueprint.
