@@ -11,8 +11,8 @@ import pytest
 import yaml
 
 from backend.app.core.auth import _dev_mode, validate_auth_configuration
-from backend.app.core.config import Settings, get_settings
-from backend.app.core.deployment import api_docs_enabled, deployment_errors, validate_deployment_configuration
+from backend.app.core.config import LOCAL_DEV_CORS_ORIGINS, Settings, get_settings
+from backend.app.core.deployment import api_docs_enabled, cors_origin_list, deployment_errors, validate_deployment_configuration
 from backend.app.core.rate_limit import InMemoryRateLimiter, validate_rate_limit_configuration
 from backend.app.core.security_middleware import ACCESS_LOGGER_NAME, SecurityHardeningMiddleware, correlation_id_from
 
@@ -58,10 +58,11 @@ def test_valid_staging_configuration_passes() -> None:
         ({"rate_limit_fail_open": True}, "RATE_LIMIT_FAIL_OPEN"),
         ({"trusted_proxy_count": 0}, "TRUSTED_PROXY_COUNT"),
         ({"firestore_emulator_host": "127.0.0.1:8080"}, "Emulator hosts"),
-        ({"cors_origins": ""}, "requires CORS_ORIGINS"),
         ({"cors_origins": "*"}, "wildcard"),
         ({"cors_origins": "https://*.vercel.app"}, "wildcard"),
         ({"cors_origins": "http://agentshield-staging.vercel.app"}, "https://"),
+        ({"cors_origins": "http://localhost:5173"}, "https://"),
+        ({"cors_origins": "http://127.0.0.1:5173"}, "https://"),
         ({"cors_origins": f"{STAGING_ORIGIN},http://localhost:5173"}, "https://"),
         ({"cors_origins": "https://localhost:5173"}, "local development origin"),
         ({"cors_origins": "https://127.0.0.1"}, "local development origin"),
@@ -73,6 +74,61 @@ def test_unsafe_deployed_configuration_is_refused(environment, override, message
     assert any(message in error for error in errors), errors
     with pytest.raises(RuntimeError):
         validate_deployment_configuration(_staging(environment=environment, **override))
+
+
+def test_development_defaults_to_localhost_cors_origins(monkeypatch) -> None:
+    monkeypatch.delenv("CORS_ORIGINS", raising=False)
+    dev_settings = Settings(_env_file=None, environment="development")
+    assert dev_settings.cors_origins == LOCAL_DEV_CORS_ORIGINS
+    assert cors_origin_list(dev_settings) == ["http://127.0.0.1:5173", "http://localhost:5173"]
+    assert deployment_errors(dev_settings) == []
+
+
+def test_staging_allows_empty_and_unset_cors_origins(monkeypatch) -> None:
+    monkeypatch.delenv("CORS_ORIGINS", raising=False)
+    unset_staging = Settings(
+        _env_file=None,
+        environment="staging",
+        firebase_target="cloud",
+        firebase_project_id=SHARED_ID,
+        firebase_cloud_project_confirm=SHARED_ID,
+        database_mode="firestore",
+        firebase_auth_required=True,
+        rate_limit_backend="firestore",
+        trusted_proxy_count=1,
+    )
+    assert unset_staging.cors_origins == ""
+    assert cors_origin_list(unset_staging) == []
+    assert deployment_errors(unset_staging) == []
+    validate_deployment_configuration(unset_staging)
+
+    empty_staging = _staging(cors_origins="  ")
+    assert cors_origin_list(empty_staging) == []
+    assert deployment_errors(empty_staging) == []
+    validate_deployment_configuration(empty_staging)
+
+
+@pytest.mark.parametrize("cors_value", ["", "   ", None])
+def test_production_requires_non_empty_cors_origins(monkeypatch, cors_value) -> None:
+    monkeypatch.delenv("CORS_ORIGINS", raising=False)
+    kwargs = dict(
+        _env_file=None,
+        environment="production",
+        firebase_target="cloud",
+        firebase_project_id=SHARED_ID,
+        database_mode="firestore",
+        firebase_auth_required=True,
+        rate_limit_backend="firestore",
+        trusted_proxy_count=1,
+    )
+    if cors_value is not None:
+        kwargs["cors_origins"] = cors_value
+    prod_settings = Settings(**kwargs)
+    assert cors_origin_list(prod_settings) == []
+    errors = deployment_errors(prod_settings)
+    assert any("requires CORS_ORIGINS" in error for error in errors), errors
+    with pytest.raises(RuntimeError, match="requires CORS_ORIGINS"):
+        validate_deployment_configuration(prod_settings)
 
 
 def test_unknown_environment_is_refused() -> None:
@@ -124,6 +180,15 @@ def test_render_blueprint_values_pass_validation() -> None:
     validate_rate_limit_configuration(settings)
     validate_auth_configuration(settings)
     assert api_docs_enabled(settings) is False
+    # Blueprint also passes staging startup validation before Vercel CORS_ORIGINS is added.
+    pre_vercel = Settings(
+        _env_file=None,
+        **{k: v for k, v in env.items() if k not in {"python_version", "google_application_credentials"}},
+        firebase_project_id=SHARED_ID,
+        firebase_cloud_project_confirm=SHARED_ID,
+    )
+    assert cors_origin_list(pre_vercel) == []
+    assert deployment_errors(pre_vercel) == []
     # No secret material in the blueprint.
     text = (ROOT / "render.yaml").read_text()
     assert "PRIVATE KEY" not in text and "private_key" not in text
@@ -244,6 +309,42 @@ def test_cors_is_restricted(monkeypatch, restore_main) -> None:
     assert unauth.status_code == 401
     assert unauth.headers["access-control-allow-origin"] == "https://dashboard.example.org"
     assert "x-correlation-id" in unauth.headers["access-control-expose-headers"].lower()
+
+
+def test_staging_starts_with_empty_cors_and_denies_arbitrary_origins(restore_main, monkeypatch, tmp_path: Path) -> None:
+    sa_file = tmp_path / "firebase-admin.json"
+    sa_file.write_text("{}")
+    monkeypatch.delenv("CORS_ORIGINS", raising=False)
+    monkeypatch.setenv("AGENTSHIELD_TEST_MODE", "0")
+    main = _reload_main(
+        monkeypatch,
+        ENVIRONMENT="staging",
+        FIREBASE_TARGET="cloud",
+        FIREBASE_PROJECT_ID=SHARED_ID,
+        FIREBASE_CLOUD_PROJECT_CONFIRM=SHARED_ID,
+        GOOGLE_APPLICATION_CREDENTIALS=str(sa_file),
+        DATABASE_MODE="firestore",
+        FIREBASE_AUTH_REQUIRED="true",
+        RATE_LIMIT_BACKEND="memory",
+        RATE_LIMIT_SINGLE_INSTANCE="true",
+        TRUSTED_PROXY_COUNT="1",
+        DEV_AUTH_IDENTITIES="",
+    )
+    assert cors_origin_list(main.settings) == []
+    client = TestClient(main.app)
+
+    assert client.get("/health").status_code == 200
+    for origin in ("https://evil.example.net", "http://localhost:5173", "https://agentshield-staging.vercel.app"):
+        preflight = client.options(
+            "/api/v1/events",
+            headers={"Origin": origin, "Access-Control-Request-Method": "GET"},
+        )
+        assert preflight.status_code == 400
+        assert "access-control-allow-origin" not in preflight.headers
+
+        unauth = client.get("/api/v1/me", headers={"Origin": origin})
+        assert unauth.status_code == 401
+        assert "access-control-allow-origin" not in unauth.headers
 
 
 def test_readiness_endpoint(monkeypatch, restore_main) -> None:

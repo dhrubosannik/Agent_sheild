@@ -33,7 +33,7 @@ Entered in the dashboard when the blueprint is created (`sync: false`):
 |---|---|
 | `FIREBASE_PROJECT_ID` | `agentsheild-febd5` |
 | `FIREBASE_CLOUD_PROJECT_CONFIRM` | `agentsheild-febd5`. It must equal the project ID: this is the explicit acknowledgement that a non-production deployment is using the shared project. |
-| `CORS_ORIGINS` | The Vercel staging origin, for example `https://agentshield-staging.vercel.app`. Use https only, no path, comma separated if there is more than one. |
+| `CORS_ORIGINS` | The Vercel staging origin, for example `https://agentshield-staging.vercel.app`. Use https only, no path, comma separated if there is more than one. May start empty (`""` or unset) before Vercel is deployed; an empty allowlist refuses all cross-origin browser requests. |
 
 ## Firebase Admin credentials (Secret File)
 1. The **project owner** creates a service account for staging (for example `agentshield-staging-api@agentsheild-febd5.iam.gserviceaccount.com`) with only these roles:
@@ -51,7 +51,7 @@ If the secret file is missing, startup fails with "GOOGLE_APPLICATION_CREDENTIAL
 - `FIREBASE_AUTH_REQUIRED=false`;
 - any `DEV_AUTH_IDENTITIES`, or `DEV_AUTH_ALLOW_REMOTE=true`;
 - `RATE_LIMIT_FAIL_OPEN=true`, or `TRUSTED_PROXY_COUNT=0`;
-- an empty `CORS_ORIGINS`, wildcards, `http://`, localhost or loopback origins, and origins with paths;
+- wildcards, `http://`, localhost or loopback origins, and origins with paths (and an empty `CORS_ORIGINS` in `production`);
 - unknown `ENVIRONMENT` values (for example `prod`).
 
 The Firebase checks add: a cloud target requires a valid project ID, a matching `FIREBASE_CLOUD_PROJECT_CONFIRM` (outside production), and an existing credentials file outside the repository. The development identity bypass is disabled in staging even if `FIREBASE_AUTH_REQUIRED` were false.

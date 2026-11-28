@@ -64,6 +64,7 @@ services:
       - key: FIREBASE_CLOUD_PROJECT_CONFIRM
         sync: false
       # The Vercel staging origin(s), https only, comma separated, no paths,
-      # e.g. https://agentshield-staging.vercel.app
+      # e.g. https://agentshield-staging.vercel.app. May be left empty until
+      # the Vercel staging frontend is deployed (empty allowlist denies CORS).
       - key: CORS_ORIGINS
         sync: false

@@ -88,7 +88,7 @@ def deployment_errors(settings: Settings) -> list[str]:
         errors.append(f"Emulator hosts must not be set when {label}.")
 
     origins = cors_origin_list(settings)
-    if not origins:
+    if env == "production" and not origins:
         errors.append(f"{label} requires CORS_ORIGINS (the dashboard's https:// origin).")
     for origin in origins:
         problem = _origin_problem(origin)

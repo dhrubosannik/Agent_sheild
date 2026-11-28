@@ -2,7 +2,10 @@ from functools import lru_cache
 import os
 from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+LOCAL_DEV_CORS_ORIGINS = "http://127.0.0.1:5173,http://localhost:5173"
 
 
 class Settings(BaseSettings):
@@ -27,7 +30,9 @@ class Settings(BaseSettings):
     firebase_auth_emulator_host: str | None = None
     firestore_emulator_host: str | None = None
     database_mode: str = "sqlite"
-    cors_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
+    # Fail-closed empty default; local dev/test defaults are applied only when
+    # ENVIRONMENT is development or test and CORS_ORIGINS was not explicitly set.
+    cors_origins: str = ""
     audit_signing_private_key_pem: str | None = None
     audit_signing_public_key_pem: str | None = None
     max_request_bytes: int = 262144
@@ -62,6 +67,13 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @model_validator(mode="after")
+    def _apply_local_cors_default(self) -> "Settings":
+        if "cors_origins" not in self.model_fields_set:
+            if self.environment.strip().lower() in ("development", "test"):
+                self.cors_origins = LOCAL_DEV_CORS_ORIGINS
+        return self
 
 
 @lru_cache
